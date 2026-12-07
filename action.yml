@@ -140,11 +140,21 @@ runs:
         if [[ -n "$current_merge_commit" ]]; then
           current_has_merges=true
         fi
+        net_diff_classification=$(
+          "$GITHUB_ACTION_PATH/classify_net_diff.sh" \
+            "$repo_dir" \
+            "$PREV_MERGE_BASE" \
+            "$PREV_HEAD_SHA" \
+            "$MERGE_BASE" \
+            "$HEAD_SHA"
+        )
+        echo "Net diff: $net_diff_classification"
         classification=$(
           "$GITHUB_ACTION_PATH/classify_pr_change.sh" \
             "$range_diff_file" \
             "$previous_has_merges" \
-            "$current_has_merges"
+            "$current_has_merges" \
+            "$net_diff_classification"
         )
 
         if [[ "$classification" == "changed" ]]; then

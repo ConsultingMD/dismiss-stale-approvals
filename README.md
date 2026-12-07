@@ -1,7 +1,7 @@
 # dismiss-stale-approvals
 
 A GitHub action to automatically dismiss stale approvals on pull requests.
-Unlike the built in GitHub protection, this action will compare the `git range-diff` of the new version against the previous version, and only dismiss approvals if the diff has changed.
+Unlike the built in GitHub protection, this action compares the new version against the previous version and only dismisses approvals if the proposed changes differ. It keeps approvals when the net diff from the base is identical (for example, after merging the base branch) or when `git range-diff` shows every commit unchanged.
 
 ## How it works
 
@@ -71,7 +71,8 @@ jobs:
 The action fails closed: missing artifacts, invalid data, shallow history, API
 errors, and comparison failures all cause existing approvals to be dismissed.
 Because `git range-diff` does not evaluate merge commits, a compared range that
-contains a merge commit is also conservatively treated as changed.
+contains a merge commit is treated as changed unless its net diff from the base
+is identical to the previous version's.
 If dismissal itself fails, the job fails and should remain merge-blocking.
 
 ## Testing
