@@ -19,11 +19,11 @@ assert_equals \
   "equal commits should be unchanged"
 assert_equals \
   "unchanged" \
-  "$("$repo_root/classify_pr_change.sh" "$work_dir/unchanged.txt" false false)" \
+  "$("$repo_root/classify_pr_change.sh" "$work_dir/unchanged.txt" false false changed)" \
   "equal non-merge ranges should be unchanged"
 assert_equals \
   "changed" \
-  "$("$repo_root/classify_pr_change.sh" "$work_dir/unchanged.txt" false true)" \
+  "$("$repo_root/classify_pr_change.sh" "$work_dir/unchanged.txt" false true changed)" \
   "ranges containing merge commits should fail closed"
 
 cat > "$work_dir/changed.txt" <<'EOF'
@@ -38,7 +38,7 @@ assert_equals \
   "modified commits should be changed"
 assert_equals \
   "changed" \
-  "$("$repo_root/classify_pr_change.sh" "$work_dir/changed.txt" false false)" \
+  "$("$repo_root/classify_pr_change.sh" "$work_dir/changed.txt" false false changed)" \
   "a changed range-diff should remain changed without merges"
 
 cat > "$work_dir/added.txt" <<'EOF'

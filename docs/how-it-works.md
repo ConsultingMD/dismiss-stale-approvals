@@ -6,8 +6,8 @@ A pull request approval is **stale** when it was submitted for an older version
 of the pull request and the proposed code has since changed.
 
 GitHub can dismiss every approval after any new commit. This action is more
-selective: it preserves approvals when commits were reorganized or rebased but
-their effective changes stayed the same. It dismisses approvals when it cannot
+selective: it preserves approvals when commits were reorganized, rebased, or
+merged with the base branch but their effective changes stayed the same. It dismisses approvals when it cannot
 prove that the changes stayed the same.
 
 ## Data and system boundaries
@@ -60,14 +60,40 @@ The action fetches the previous and current head and base commits into a
 temporary bare Git repository. Credentials are supplied through Git's
 ask-pass mechanism and are not stored in the repository URL.
 
-Git calculates a merge base for each version and compares the two commit ranges
-with `git range-diff`. [`classify_range_diff.sh`](../classify_range_diff.sh)
-parses the result without an early-exit pipeline, so large output cannot be
-mistaken for an unchanged pull request.
+Git calculates a merge base for each version, then compares the versions in two
+ways. Either one proving the versions equivalent preserves approvals.
 
-`git range-diff` does not evaluate merge commits. Therefore
-[`classify_pr_change.sh`](../classify_pr_change.sh) conservatively marks the
-pull request as changed when either compared range contains a merge commit.
+1. **Net diff.** [`classify_net_diff.sh`](../classify_net_diff.sh) diffs each
+   version's merge base against its head and compares the two diffs with
+   `git patch-id --verbatim`. This is the code the pull request proposes,
+   regardless of how its commits are arranged. Whitespace, file modes, binary
+   contents, and renames stay significant; only line numbers and blob IDs are
+   ignored, so the same change against a newer base compares equal.
+2. **Commit by commit.** `git range-diff` compares the two commit ranges.
+   [`classify_range_diff.sh`](../classify_range_diff.sh) parses the result
+   without an early-exit pipeline, so large output cannot be mistaken for an
+   unchanged pull request.
+
+The net diff exists because stacked pull requests routinely gain merge commits
+and lose their parent's commits. When a parent pull request is squash-merged,
+its original commits are no longer ancestors of the base branch, so they appear
+as new commits in the child's range. When the child then merges the base branch,
+its range contains a merge commit. Neither changes the code the child proposes.
+
+`git range-diff` does not evaluate merge commits, so
+[`classify_pr_change.sh`](../classify_pr_change.sh) ignores its result and
+marks the pull request as changed when either range contains a merge commit and
+the net diffs differ.
+
+#### Example: restacking after a squash-merged parent
+
+1. Pull request B is stacked on A and approved. Its range is A's head to B's
+   head.
+2. A is squash-merged into `main`, and GitHub retargets B to `main`.
+3. B merges `main`. Its range now runs from `main` and contains A's original
+   commits and a merge commit, so `git range-diff` reports a change.
+4. B's diff from `main` matches its approved diff from A, so the net diff is
+   unchanged and the approval is preserved.
 
 ### 3. Store the current comparison point
 
@@ -94,9 +120,10 @@ workflow exits without dismissing approvals on the newer version.
 
 | Condition | Outcome |
 | --- | --- |
-| Valid comparison proves the ranges are unchanged | Preserve approvals |
-| Commit content or structure changed | Dismiss approvals for older commits |
-| Either range contains a merge commit | Treat as changed |
+| Net diffs from the merge base are identical | Preserve approvals |
+| Valid range-diff proves every commit unchanged, with no merge commits | Preserve approvals |
+| Net diff and commit content changed | Dismiss approvals for older commits |
+| Either range contains a merge commit and the net diffs differ | Treat as changed |
 | Baseline is missing, expired, or invalid | Treat as changed |
 | Fetch or comparison fails | Treat as changed |
 | Pull request head changes while the workflow runs | Let the newer run decide |
@@ -128,6 +155,6 @@ Run all local checks with:
 ```
 
 The runner discovers focused `tests/test_*.sh` files. The current suite covers
-range classification, approval selection and races, API pagination, and
-artifact integrity. See the [testing section in the README](../README.md#testing)
+range and net diff classification, approval selection and races, API
+pagination, and artifact integrity. See the [testing section in the README](../README.md#testing)
 for contribution guidance.
